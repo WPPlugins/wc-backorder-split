@@ -35,6 +35,9 @@ class WC_Backorder_Split {
 			$this->wcbs_load_class('frontend');
 			$this->frontend = new WC_Backorder_Split_Frontend();
 		}
+		
+		// Display formatted order total
+		add_filter('woocommerce_get_formatted_order_total', array($this,'wcbs_display_modified_formatted_total'), 10, 2);
 
 	}
 	
@@ -87,6 +90,20 @@ class WC_Backorder_Split {
 	 */
 	public function wcbs_admin_styles() {
 		wp_enqueue_style($this->token.'-admin-css',  $this->plugin_url.'assets/admin/css/admin.css', array(), $this->version);
+	}
+	
+	/**
+	 * Display modified formatted total
+	 */
+	public function wcbs_display_modified_formatted_total($formatted_total,$order) {
+		if($order) {
+			$order_id = $order->get_id();
+			if(!empty($order_id)) {
+				$modified_order_total = get_post_meta($order_id,'_modified_order_total', true) ? wc_price( get_post_meta($order_id,'_modified_order_total', true), array( 'currency' => $order->get_currency() ) ) : $formatted_total;
+				return $modified_order_total;
+			}
+		}
+		return $formatted_total;
 	}
 
 }

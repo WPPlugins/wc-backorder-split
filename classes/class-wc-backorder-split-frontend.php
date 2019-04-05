@@ -27,8 +27,7 @@ class WC_Backorder_Split_Frontend {
 
 		add_filter( 'bulk_actions-edit-shop_order', array($this,'wcbs_get_custom_order_status_bulk'));
 
-		add_action( 'woocommerce_order_details_after_order_table', array($this,'wcbs_render_backorder_table') );
-
+		add_action( 'woocommerce_order_details_after_order_table', array($this,'wcbs_render_backorder_table') );		
 	}
 
 	/**
@@ -80,7 +79,7 @@ class WC_Backorder_Split_Frontend {
 
 		return wc_create_order( $default_args );
 	}
-
+	
 	/**
 	 * Add customer data to backorder.
 	 *
@@ -142,6 +141,8 @@ class WC_Backorder_Split_Frontend {
 		if ( ! $order = wc_get_order( $order_id ) ) {
 			return;
 		}
+		
+		$original_order_total = (float) $order->get_total();
 
 		$backorder_created = get_post_meta($order_id,'_backorder_created', true);
 
@@ -161,7 +162,6 @@ class WC_Backorder_Split_Frontend {
 		$backorder = $this->wcbs_create_backorder($order_id);
 
 		if ( is_wp_error( $backorder ) ) {
-
 			$order->add_order_note('Unable to create backorder for this order.');
 			return;
 		}
@@ -230,9 +230,20 @@ class WC_Backorder_Split_Frontend {
 			update_post_meta($order_id,'_backorder_id', $backorder->get_id());			
 
 			update_post_meta($backorder->get_id(), '_initial_order_status', 'backordered');
+			
 			$order->add_order_note( sprintf( __( 'This order has backordered items and has been split into Order #%s.', $WC_Backorder_Split->text_domain ), $backorder->get_id() ) );
-
-		}		
+		}
+		
+		$modified_original_order_total = (float) $order->get_total();
+		
+		if(!empty($modified_original_order_total)) {
+			update_post_meta($order_id,'_modified_order_total', $modified_original_order_total);
+		}
+		
+		if(!empty($original_order_total)) {
+			$order->set_total( $original_order_total );
+			$order->save();
+		}
 
 	}
 
@@ -301,7 +312,7 @@ class WC_Backorder_Split_Frontend {
 		// Note: "mark_" must be there instead of "wc"
 		$bulk_actions['mark_backordered'] = 'Change status to backordered';
 		return $bulk_actions;		
-	}
+	}	
 
 	/**
 	 * Add new backorder table in thank you page.
@@ -373,6 +384,6 @@ class WC_Backorder_Split_Frontend {
 		</tfoot>
 		</table>
 	<?php endif;
-	}
+	}	
 
 }

@@ -3,7 +3,7 @@ Contributors: akshayaswaroop
 Tags: wc backorder split, backorder, backorder split, order split, split
 Requires at least: 4.9
 Tested up to: 5.1
-Stable tag: 1.0
+Stable tag: 1.1
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 Donate link: https://www.paypal.me/AKSHAYASWAROOP

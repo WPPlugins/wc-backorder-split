@@ -4,7 +4,7 @@ Plugin Name: WC Backorder Split
 Plugin URI: https://github.com/AkshayaDev/WC-Backorder-Split
 Description: A simple plugin that helps you split the WooCommerce order for the products that you do not have in stock.
 Author: Akshaya Swaroop
-Version: 1.0
+Version: 1.1
 Author URI: https://github.com/AkshayaDev
 Requires at least: 4.9
 Tested up to: 5.0.3
