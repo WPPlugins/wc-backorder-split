@@ -28,28 +28,39 @@ class WC_Backorder_Split {
 		$this->version = WC_BACKORDER_SPLIT_PLUGIN_VERSION;
 		
 		add_action('init', array(&$this, 'wcbs_init'), 0);
-		add_action( 'admin_enqueue_scripts', array( $this, 'wcbs_admin_styles' ) );		
+		add_action( 'admin_enqueue_scripts', array( $this, 'wcbs_admin_styles' ) );
 
 		// Init Frontend
 		if ( ! class_exists( 'WC_Backorder_Split_Frontend' ) ) {
 			$this->wcbs_load_class('frontend');
 			$this->frontend = new WC_Backorder_Split_Frontend();
 		}
-		
-		// Display formatted order total
-		add_filter('woocommerce_get_formatted_order_total', array($this,'wcbs_display_modified_formatted_total'), 10, 2);
+
+		// Add new order status in bulk actions (Order's Listing)
+		add_filter( 'bulk_actions-edit-shop_order', array($this, 'wcbs_get_custom_order_status_bulk'),10, 2);
+
+		// Register new order status
+		add_filter('wc_order_statuses', array($this,'wcbs_add_backorder_order_status'));
+		add_filter( 'woocommerce_register_shop_order_post_statuses', array($this,'wcbs_register_new_order_status'));
+
+		// Force Initial Order Status
+		add_action( 'woocommerce_order_status_pending', array($this,'wcbs_update_backorder_order_status'), 99, 1 );
+		add_action( 'woocommerce_order_status_completed', array($this,'wcbs_update_backorder_order_status'), 99, 1 );
+		add_action( 'woocommerce_order_status_processing', array($this,'wcbs_update_backorder_order_status'), 99, 1 );
+		add_action( 'woocommerce_order_status_on-hold', array($this,'wcbs_update_backorder_order_status') );
+		add_action( 'woocommerce_order_status_cancelled', array($this,'wcbs_update_backorder_order_status'), 99, 1 );
 
 	}
 	
 	/**
 	 * initilize plugin on WP init
 	 */
-	function wcbs_init() {		
+	function wcbs_init() {
 		
 		// Init Text Domain
 		$this->wcbs_load_plugin_textdomain();
 	}
-	
+
 /**
    * Load Localisation files.
    *
@@ -59,10 +70,12 @@ class WC_Backorder_Split {
    * @return void
    */
   public function wcbs_load_plugin_textdomain() {
-    $locale = apply_filters( 'plugin_locale', get_locale(), $this->token );
+	$locale = is_admin() && function_exists( 'get_user_locale' ) ? get_user_locale() : get_locale();
+	$locale = apply_filters( 'plugin_locale', $locale, $this->token );
 
-    load_textdomain( $this->text_domain, WP_LANG_DIR . "/wc-backorder-split/wc-backorder-split-$locale.mo" );
-    load_textdomain( $this->text_domain, $this->plugin_path . "/languages/wc-backorder-split-$locale.mo" );
+	unload_textdomain( $this->text_domain );
+	load_textdomain( $this->text_domain, WP_LANG_DIR . '/wc-backorder-split/'.$this->text_domain.'-' . $locale . '.mo' );
+	load_plugin_textdomain( $this->text_domain, false, plugin_basename( dirname( $this->file ) ) . '/languages' );
   }
 
 	public function wcbs_load_class($class_name = '') {
@@ -91,19 +104,72 @@ class WC_Backorder_Split {
 	public function wcbs_admin_styles() {
 		wp_enqueue_style($this->token.'-admin-css',  $this->plugin_url.'assets/admin/css/admin.css', array(), $this->version);
 	}
+
+	/**
+	 * Add new order status in WC
+	 *
+	 * @param array $order_statuses
+	 * @return array
+	 */
+	public function wcbs_add_backorder_order_status($order_statuses) {
+		global $WC_Backorder_Split;
+		$order_statuses['wc-backordered'] = _x( 'Backordered', 'Order status', $WC_Backorder_Split->text_domain );
+		return $order_statuses;
+	}
 	
 	/**
-	 * Display modified formatted total
+	 * Register new order status in WC
+	 *
+	 * @param array $order_statuses
+	 * @return array
 	 */
-	public function wcbs_display_modified_formatted_total($formatted_total,$order) {
-		if($order) {
-			$order_id = $order->get_id();
-			if(!empty($order_id)) {
-				$modified_order_total = get_post_meta($order_id,'_modified_order_total', true) ? wc_price( get_post_meta($order_id,'_modified_order_total', true), array( 'currency' => $order->get_currency() ) ) : $formatted_total;
-				return $modified_order_total;
-			}
+	public function wcbs_register_new_order_status($order_statuses) {
+		global $WC_Backorder_Split;
+		// Status must start with "wc-"
+		$order_statuses['wc-backordered'] = array(
+					'label'                     => _x( 'Backordered', 'Order status', $WC_Backorder_Split->text_domain ),
+					'public'                    => false,
+					'exclude_from_search'       => false,
+					'show_in_admin_all_list'    => true,
+					'show_in_admin_status_list' => true,
+					/* translators: %s: number of orders */
+					'label_count'               => _n_noop( 'Backordered <span class="count">(%s)</span>', 'Backordered <span class="count">(%s)</span>', $WC_Backorder_Split->text_domain ),
+				);      
+		return $order_statuses;
+	}
+
+	/**
+	 * Update backorder status on status change
+	 *
+	 * @param int $order_id
+	 * @return void
+	 */
+	public function wcbs_update_backorder_order_status($order_id) {
+		$order = wc_get_order( $order_id );
+
+		if ( ! $order ) {
+			return;
 		}
-		return $formatted_total;
+
+		$initial_order_status = get_post_meta($order_id,'_initial_order_status',true);
+
+		if(!empty($initial_order_status) && ($initial_order_status=='backordered')) {
+			// Status without the "wc-" prefix
+			$order->set_status($initial_order_status);
+			$order->save();
+		}
+
+	}
+
+	/**
+	 * Add new order status in bulk actions (Order's Listing)
+	 *
+	 * @return array
+	 */
+	public function wcbs_get_custom_order_status_bulk($bulk_actions) {
+		// Note: "mark_" must be there instead of "wc"
+		$bulk_actions['mark_backordered'] = 'Change status to backordered';
+		return $bulk_actions;
 	}
 
 }
