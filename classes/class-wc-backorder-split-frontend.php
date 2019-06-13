@@ -14,7 +14,10 @@ if(!defined('ABSPATH')) exit; // Exit if accessed directly
 class WC_Backorder_Split_Frontend {
 
 	public function __construct() {
+		
 		add_action('woocommerce_checkout_order_processed', array($this,'wcbs_review_and_split_order'), 10, 3);
+
+		add_filter('woocommerce_thankyou_order_id', array($this,'update_backorder_data'));
 
 		// Display formatted order total
 		add_filter('woocommerce_get_formatted_order_total', array($this,'wcbs_display_modified_formatted_total'), 99, 2);
@@ -212,6 +215,7 @@ class WC_Backorder_Split_Frontend {
 
 		if($all_order_line_items_are_on_backorder) {
 			$order->add_order_note( __( 'All order line items are on backorder.', $WC_Backorder_Split->text_domain ));
+			update_post_meta($order->get_id(), '_initial_order_status', 'backordered');
 			$order->set_status('backordered');
 			$order->save();
 			return;
@@ -399,6 +403,44 @@ class WC_Backorder_Split_Frontend {
 			}
 		}
 		return $formatted_total;
+	}
+
+	/**
+	 * Update backorder data on thank you page
+	 */
+	public function update_backorder_data($order_id) {
+		$order = wc_get_order( $order_id );
+
+		if ( ! $order ) {
+			return $order_id;
+		}
+
+		$data_added = get_post_meta($order_id,'_data_added_to_backorder', true);
+
+		if( ! empty($data_added) ) {
+			return $order_id;
+		}
+
+		$initial_order_status = get_post_meta($order_id,'_initial_order_status',true);
+
+		if(!empty($initial_order_status) && ($initial_order_status=='backordered')) {
+			// Status without the "wc-" prefix
+			$order->set_status($initial_order_status);
+			$order->save();
+		}
+
+		$backorder_id = get_post_meta($order_id,'_backorder_id', true);
+
+		if(empty($backorder_id)) {
+			return $order_id;
+		}
+
+		if ( ! is_user_logged_in() ) {
+			$this->wcbs_add_customer_data( $order_id, wc_get_order($backorder_id) );
+		}
+
+		update_post_meta($order_id,'_data_added_to_backorder', 'yes');
+		return $order_id;
 	}
 
 }

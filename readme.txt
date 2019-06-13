@@ -3,7 +3,7 @@ Contributors: akshayaswaroop
 Tags: wc backorder split, backorder, backorder split, order split, split
 Requires at least: 4.9
 Tested up to: 5.2.1
-Stable tag: 1.2
+Stable tag: 1.3
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 Donate link: https://www.paypal.me/AKSHAYASWAROOP
@@ -44,3 +44,6 @@ If you enjoyed this plugin then please put a review, that will encourage me to b
 
 = 1.2 - 2019-06-11 =
 * Order splitting bug fixes
+
+= 1.3 - 2019-06-13 =
+* Order status updation issue fixed

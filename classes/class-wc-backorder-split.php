@@ -43,13 +43,6 @@ class WC_Backorder_Split {
 		add_filter('wc_order_statuses', array($this,'wcbs_add_backorder_order_status'));
 		add_filter( 'woocommerce_register_shop_order_post_statuses', array($this,'wcbs_register_new_order_status'));
 
-		// Force Initial Order Status
-		add_action( 'woocommerce_order_status_pending', array($this,'wcbs_update_backorder_order_status'), 99, 1 );
-		add_action( 'woocommerce_order_status_completed', array($this,'wcbs_update_backorder_order_status'), 99, 1 );
-		add_action( 'woocommerce_order_status_processing', array($this,'wcbs_update_backorder_order_status'), 99, 1 );
-		add_action( 'woocommerce_order_status_on-hold', array($this,'wcbs_update_backorder_order_status') );
-		add_action( 'woocommerce_order_status_cancelled', array($this,'wcbs_update_backorder_order_status'), 99, 1 );
-
 	}
 	
 	/**
