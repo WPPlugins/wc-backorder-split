@@ -1,9 +1,9 @@
 ﻿=== WC Backorder Split ===
-Contributors: akshayaswaroop
+Contributors: akshayaswaroop, wpheka
 Tags: wc backorder split, backorder, backorder split, order split, split
 Requires at least: 4.9
-Tested up to: 5.2.1
-Stable tag: 1.3
+Tested up to: 5.4.2
+Stable tag: 1.4
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 Donate link: https://www.paypal.me/AKSHAYASWAROOP
@@ -36,14 +36,19 @@ If you enjoyed this plugin then please put a review, that will encourage me to b
 
 == Changelog ==
 
-= 1.0 =
-* Initial release
+= 1.4 - 2020-06-12 =
+* Enhancement - Deactivation feedback form added.
+* Enhancement - Plugin structure updated.
+* Tweak - WC 4.2 support added.
 
-= 1.1 - 2019-04-8 =
-* Guest user data in backorder bug fixed
+= 1.3 - 2019-06-13 =
+* Order status updation issue fixed
 
 = 1.2 - 2019-06-11 =
 * Order splitting bug fixes
 
-= 1.3 - 2019-06-13 =
-* Order status updation issue fixed
+= 1.1 - 2019-04-8 =
+* Guest user data in backorder bug fixed
+
+= 1.0 =
+* Initial release
