@@ -22,30 +22,34 @@ class WC_Backorder_Split_Frontend {
 
 		add_action( 'woocommerce_thankyou', array( __CLASS__, 'wcbs_review_and_split_order' ), PHP_INT_MAX );
 
-		add_action( 'woocommerce_add_to_cart', array( __CLASS__, 'store_backorder_product_stocks_in_session' ), PHP_INT_MAX, 6 );
+		// remove default order stock hook.
+		remove_action( 'woocommerce_payment_complete', 'wc_maybe_reduce_stock_levels' );
+		remove_action( 'woocommerce_order_status_completed', 'wc_maybe_reduce_stock_levels' );
+		remove_action( 'woocommerce_order_status_processing', 'wc_maybe_reduce_stock_levels' );
+		remove_action( 'woocommerce_order_status_on-hold', 'wc_maybe_reduce_stock_levels' );
+
+		// Add default order stock hooks again.
+		add_action( 'woocommerce_payment_complete', array( __CLASS__, 'wc_maybe_reduce_stock_levels' ) );
+		add_action( 'woocommerce_order_status_completed', array( __CLASS__, 'wc_maybe_reduce_stock_levels' ) );
+		add_action( 'woocommerce_order_status_processing', array( __CLASS__, 'wc_maybe_reduce_stock_levels' ) );
+		add_action( 'woocommerce_order_status_on-hold', array( __CLASS__, 'wc_maybe_reduce_stock_levels' ) );
 	}
 
 	/**
-	 * Store product quantity that are not in stock in session.
+	 * Reduce stock levels for items within an order, if stock has not already been reduced for the items.
 	 *
-	 * @param string $cart_item_key Cart item key.
-	 * @param int    $product_id Product ID.
-	 * @param int    $quantity Product quantity.
-	 * @param int    $variation_id Variation ID.
-	 * @param array  $variation Variation data.
-	 * @param array  $cart_item_data cart item data.
+	 * @since 3.0.0
+	 * @param int|WC_Order $order_id Order ID or order instance.
 	 */
-	public static function store_backorder_product_stocks_in_session( $cart_item_key, $product_id, $quantity, $variation_id, $variation, $cart_item_data ) {
-
-		$product_id = empty( $variation_id ) ? $product_id : $variation_id;
-
-		$product = wc_get_product( $product_id );
-
-		if ( empty( $product ) ) {
-			return;
+	public static function wc_reduce_stock_levels( $order_id ) {
+		if ( is_a( $order_id, 'WC_Order' ) ) {
+			$order    = $order_id;
+			$order_id = $order->get_id();
+		} else {
+			$order = wc_get_order( $order_id );
 		}
-
-		if ( ! $product->managing_stock() ) {
+		// We need an order, and a store with stock management to continue.
+		if ( ! $order || 'yes' !== get_option( 'woocommerce_manage_stock' ) || ! apply_filters( 'woocommerce_can_reduce_order_stock', true, $order ) ) {
 			return;
 		}
 
@@ -56,21 +60,87 @@ class WC_Backorder_Split_Frontend {
 			$backorder_sessions = WC()->session->get( 'wcbs_sessions' );
 		}
 
-		if ( $product->backorders_allowed() ) {
+		$changes = array();
 
-			$hold_stock_minutes       = (int) get_option( 'woocommerce_hold_stock_minutes', 0 );
-			$current_session_order_id = isset( WC()->session->order_awaiting_payment ) ? absint( WC()->session->order_awaiting_payment ) : 0;
+		// Loop over all items.
+		foreach ( $order->get_items() as $item ) {
+			if ( ! $item->is_type( 'line_item' ) ) {
+				continue;
+			}
 
-			// Check stock based on all items in the cart and consider any held stock within pending orders.
-			$held_stock     = ( $hold_stock_minutes > 0 ) ? wc_get_held_stock_quantity( $product, $current_session_order_id ) : 0;
+			// Only reduce stock once for each item.
+			$product            = $item->get_product();
+			$item_stock_reduced = $item->get_meta( '_reduced_stock', true );
 
-			if ( $product->get_stock_quantity() < ( $held_stock + $quantity ) ) {
+			if ( $item_stock_reduced || ! $product || ! $product->managing_stock() ) {
+				continue;
+			}
 
-				$backorder_stock = $quantity - $product->get_stock_quantity();
-				$backorder_sessions[ $product_id ] = $backorder_stock;
-				WC()->session->set( 'wcbs_sessions', $backorder_sessions );
+			/**
+			 * Filter order item quantity.
+			 *
+			 * @param int|float             $quantity Quantity.
+			 * @param WC_Order              $order    Order data.
+			 * @param WC_Order_Item_Product $item Order item data.
+			 */
+			$qty       = apply_filters( 'woocommerce_order_item_quantity', $item->get_quantity(), $order, $item );
+			$item_name = $product->get_formatted_name();
+			$new_stock = wc_update_product_stock( $product, $qty, 'decrease' );
+
+			if ( is_wp_error( $new_stock ) ) {
+				/* translators: %s item name. */
+				$order->add_order_note( sprintf( __( 'Unable to reduce stock for item %s.', 'woocommerce' ), $item_name ) );
+				continue;
+			}
+
+			$item->add_meta_data( '_reduced_stock', $qty, true );
+			$item->save();
+
+			$changes[] = array(
+				'product' => $product,
+				'from'    => $new_stock + $qty,
+				'to'      => $new_stock,
+			);
+
+			if ( $product->backorders_allowed() ) {
+				$product_id = $product->get_id();
+				$backorder_sessions[ $product_id ] = abs( $new_stock );
 			}
 		}
+
+		WC()->session->set( 'wcbs_sessions', $backorder_sessions );
+
+		wc_trigger_stock_change_notifications( $order, $changes );
+
+		do_action( 'woocommerce_reduce_order_stock', $order );
+	}
+
+
+	/**
+	 * When a payment is complete, we can reduce stock levels for items within an order.
+	 *
+	 * @since 3.0.0
+	 * @param int $order_id Order ID.
+	 */
+	public static function wc_maybe_reduce_stock_levels( $order_id ) {
+		$order = wc_get_order( $order_id );
+
+		if ( ! $order ) {
+			return;
+		}
+
+		$stock_reduced  = $order->get_data_store()->get_stock_reduced( $order_id );
+		$trigger_reduce = apply_filters( 'woocommerce_payment_complete_reduce_order_stock', ! $stock_reduced, $order_id );
+
+		// Only continue if we're reducing stock.
+		if ( ! $trigger_reduce ) {
+			return;
+		}
+
+		self::wc_reduce_stock_levels( $order );
+
+		// Ensure stock is marked as "reduced" in case payment complete or other stock actions are called.
+		$order->get_data_store()->set_stock_reduced( $order_id, true );
 	}
 
 	/**
