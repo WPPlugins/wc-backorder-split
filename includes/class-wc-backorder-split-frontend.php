@@ -76,6 +76,8 @@ class WC_Backorder_Split_Frontend {
 				continue;
 			}
 
+			$wcbs_stock_quantity = $product->get_stock_quantity();
+
 			/**
 			 * Filter order item quantity.
 			 *
@@ -102,13 +104,19 @@ class WC_Backorder_Split_Frontend {
 				'to'      => $new_stock,
 			);
 
-			if ( $product->backorders_allowed() ) {
+			if ( $wcbs_stock_quantity < 0 ) {
+				continue;
+			}
+
+			if ( ( $product->backorders_allowed() ) && ( $new_stock < 0 ) ) {
 				$product_id = $product->get_id();
 				$backorder_sessions[ $product_id ] = abs( $new_stock );
 			}
 		}
 
-		WC()->session->set( 'wcbs_sessions', $backorder_sessions );
+		if ( ! empty( $backorder_sessions ) ) {
+			WC()->session->set( 'wcbs_sessions', $backorder_sessions );
+		}
 
 		wc_trigger_stock_change_notifications( $order, $changes );
 
@@ -318,6 +326,21 @@ class WC_Backorder_Split_Frontend {
 
 			$order->add_order_note( sprintf( __( 'Child Order ID #%d.', 'woocommerce' ), $backorder_id ) );
 			$backorder->add_order_note( sprintf( __( 'Parent Order ID #%d.', 'woocommerce' ), $order_id ) );
+		} else {
+			// check if order items is already in backorder.
+			$order_items = $order->get_items( apply_filters( 'woocommerce_purchase_order_item_types', 'line_item' ) );
+
+			foreach ( $order_items as $item_id => $item ) {
+				$product = $item->get_product();
+
+				if ( $product ) {
+					$wcbs_stock_quantity = $product->get_stock_quantity();
+					if ( $wcbs_stock_quantity < 0 ) {
+						$order->set_status( 'backordered' );
+						$order->save();
+					}
+				}
+			}
 		}
 
 		// update order post meta.

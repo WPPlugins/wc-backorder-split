@@ -4,7 +4,7 @@
  * Plugin URI: https://www.wpheka.com/product/wc-backorder-split
  * Description: The <code><strong>WC Backorder Split</strong></code> plugin helps you split the WooCommerce order for the products that you do not have in stock.
  * Author: WPHEKA
- * Version: 1.5
+ * Version: 1.6
  * Author URI: https://www.wpheka.com
  * Text Domain: wc-backorder-split
  * Domain Path: /languages

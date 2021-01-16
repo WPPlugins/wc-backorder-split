@@ -3,7 +3,7 @@ Contributors: akshayaswaroop, wpheka
 Tags: wc backorder split, backorder, backorder split, order split, split
 Requires at least: 4.9
 Tested up to: 5.6
-Stable tag: 1.5
+Stable tag: 1.6
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 Donate link: https://www.paypal.me/AKSHAYASWAROOP
@@ -35,6 +35,9 @@ If you enjoyed this plugin then please put a review, that will encourage me to b
 1. WooCommerce orders admin.
 
 == Changelog ==
+
+= 1.6 - 2021-01-16 =
+* Fix - Negative stocks checking issue fixed.
 
 = 1.5 - 2021-01-15 =
 * Fix - Parent order quantity issue fixed.
