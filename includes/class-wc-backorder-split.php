@@ -19,7 +19,7 @@ class WC_Backorder_Split
      *
      * @var string
      */
-    public $version = '1.8';
+    public $version = '1.9';
 
     /**
      * Min WC required version.

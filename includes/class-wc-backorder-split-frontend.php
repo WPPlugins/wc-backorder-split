@@ -147,7 +147,9 @@ class WC_Backorder_Split_Frontend
 
         // Create backorder order if there are backorder items
         if (!empty($backorder_items)) {
-            $backorder_order = wc_create_order();
+            $backorder_order = wc_create_order([
+                'customer_id' => $order->get_customer_id()
+            ]);
             foreach ($backorder_items as $backorder_item) {
                 $backorder_order->add_product($backorder_item['product'], $backorder_item['quantity']);
             }
