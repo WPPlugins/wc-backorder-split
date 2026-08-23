@@ -1,16 +1,15 @@
 ﻿=== WC Backorder Split ===
 Contributors: wpheka, akshayaswaroop
 Tags: wc backorder split, backorder, backorder split, order split, split
-Requires at least: 5.0
-Requires PHP: 7.4
-Tested up to: 6.9.4
+Requires at least: 6.5
+Requires PHP: 8.1
+Tested up to: 7.1
 WC requires at least: 4.2
-WC tested up to: 10.7.0
-Stable tag: 2.2.0
+WC tested up to: 11.0.1
+Stable tag: 2.3.0
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 Donate link: https://www.paypal.me/AKSHAYASWAROOP
-
 A simple plugin that helps you split the WooCommerce order for the products that you do not have in stock.
 
 == Description ==
@@ -63,6 +62,17 @@ If you enjoyed this plugin then please put a review, that will encourage me to b
 1. WooCommerce orders admin.
 
 == Changelog ==
+
+= 2.3.0 - 2026-08-22 =
+* Feature - Asks for a review on the Dashboard once the plugin has been used, with a link that pre-selects a five-star rating. Shown only after three orders have been split, dismissed per user rather than for the whole site, and never shown again once dismissed.
+* Fix - The deactivation feedback dialog no longer leaves its button stuck on "Processing" if the request fails; deactivation proceeds either way.
+* Security - The backorder success notice no longer reveals whether an order id exists to users who cannot edit orders.
+* Fix - Order links in the backorder notice and the linked-orders panel now work on stores using High-Performance Order Storage. They used the legacy post editor URL, which does not resolve once orders live in their own tables.
+* Fix - The deactivation feedback dialog is translatable again. Its text passed a text domain to a function that ignores the argument, and the domain named a different plugin.
+* Security - Escaped the deactivation dialog's markup and its inline script.
+* Enhancement - Declared compatibility with the Cart and Checkout blocks, verified against the order path WooCommerce's Store API actually uses.
+* Enhancement - Adopted the WPHEKA framework for the HPOS declaration and plugin bootstrapping.
+* Enhancement - Requires PHP 8.1 and WordPress 6.5. WordPress 7.1 and WooCommerce 11.0.1 compatibility added.
 
 = 2.2.0 - 2026-05-06 =
 * Enhancement - Backorder order creation now suppresses WooCommerce emails to prevent duplicate new-order and processing notifications.
