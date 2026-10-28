@@ -2,7 +2,7 @@
 /**
  * WC Backorder Split Admin
  *
- * @version 2.1.0
+ * @version 2.4.0
  * @package WCBS
  */
 
@@ -29,7 +29,23 @@ class WC_Backorder_Split_Admin
         add_action('admin_init', array( __CLASS__, 'maybe_dismiss_review_notice' ));
         add_action('wp_ajax_wcbs_snooze_review', array( __CLASS__, 'snooze_review_notice' ));
         add_action('admin_notices', array( __CLASS__, 'display_admin_notices' ));
+		add_filter( 'woocommerce_hidden_order_itemmeta', array( __CLASS__, 'hide_order_item_meta' ) );
     }
+
+	/**
+	 * Hide the plugin's internal order item meta on the order screen.
+	 *
+	 * _stock_quantity_at_add is the stock level recorded at checkout, which
+	 * the split uses to tell how much of a line was in stock. It is for the
+	 * plugin only, so it is kept on the item but not listed under the product.
+	 *
+	 * @param string[] $hidden_keys Order item meta keys hidden from the order screen.
+	 * @return string[]
+	 */
+	public static function hide_order_item_meta( $hidden_keys ) {
+		$hidden_keys[] = '_stock_quantity_at_add';
+		return $hidden_keys;
+	}
 
     /**
      * Enqueue admin styles only on relevant WooCommerce pages.
@@ -187,7 +203,7 @@ class WC_Backorder_Split_Admin
         // existing review list, so it was flagged without pre-filling anything.
         // Plugin Check staying quiet is not the same as wordpress.org's review
         // team agreeing; that risk is accepted separately.
-        $reviews = 'https://wordpress.org/support/plugin/wc-backorder-split/reviews?rate=5#new-post';
+        $reviews = 'https://wordpress.org/support/plugin/wc-backorder-split/reviews/#new-post';
         $dismiss = wp_nonce_url(
             add_query_arg('wcbs_dismiss_review', '1', admin_url('index.php')),
             'wcbs_dismiss_review'
